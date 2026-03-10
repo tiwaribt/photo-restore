@@ -1,0 +1,5 @@
+{
+  "name": "CoupleRestorer AI",
+  "description": "Restore old couple photos by mapping clear faces from a reference photo onto the original pose.",
+  "requestFramePermissions": []
+}
