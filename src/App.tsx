@@ -4,7 +4,7 @@ import { Upload, Image as ImageIcon, RefreshCw, Download, User, History, Sparkle
 import { motion, AnimatePresence } from 'motion/react';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
-import { restorePhoto, mergeToCouple, enhancePhotoHD, type PhotoOptions } from './services/geminiService';
+import { restorePhoto, mergeToCouple, enhancePhotoHD, swapBackground, type PhotoOptions } from './services/geminiService';
 
 function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -182,8 +182,56 @@ const StyleGallery = ({ selectedStyle, onSelect }: StyleGalleryProps) => {
   );
 };
 
+const BACKGROUNDS = [
+  { id: 'studio', name: 'Classic Studio', description: 'Plain professional backdrop', image: 'https://picsum.photos/seed/studio-bg/400/400' },
+  { id: 'canvas', name: 'Textured Canvas', description: 'Vintage painted texture', image: 'https://picsum.photos/seed/canvas-bg/400/400' },
+  { id: 'interior', name: 'Retro Interior', description: '70s style living room', image: 'https://picsum.photos/seed/interior-bg/400/400' },
+  { id: 'garden', name: 'Scenic Garden', description: 'Classic outdoor setting', image: 'https://picsum.photos/seed/garden-bg/400/400' },
+  { id: 'palace', name: 'Royal Palace', description: 'Elegant luxury hall', image: 'https://picsum.photos/seed/palace-bg/400/400' },
+];
+
+interface BackgroundGalleryProps {
+  selectedBg: string;
+  onSelect: (bg: string) => void;
+}
+
+const BackgroundGallery = ({ selectedBg, onSelect }: BackgroundGalleryProps) => {
+  return (
+    <div className="space-y-4">
+      <h3 className="text-xs font-bold uppercase tracking-widest text-zinc-400 ml-1">Classic Background</h3>
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+        {BACKGROUNDS.map((bg) => (
+          <button
+            key={bg.id}
+            onClick={() => onSelect(bg.name)}
+            className={cn(
+              "relative aspect-square rounded-xl overflow-hidden border-2 transition-all duration-300 group text-left",
+              selectedBg === bg.name ? "border-indigo-500 ring-2 ring-indigo-500/20" : "border-transparent hover:border-zinc-300"
+            )}
+          >
+            <img src={bg.image} alt={bg.name} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" referrerPolicy="no-referrer" />
+            <div className={cn(
+              "absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent transition-opacity",
+              selectedBg === bg.name ? "opacity-100" : "opacity-60 group-hover:opacity-80"
+            )} />
+            <div className="absolute bottom-0 left-0 right-0 p-2">
+              <p className="text-[9px] font-bold text-white uppercase tracking-wider">{bg.name}</p>
+            </div>
+            {selectedBg === bg.name && (
+              <div className="absolute top-1.5 right-1.5 w-4 h-4 bg-indigo-500 rounded-full flex items-center justify-center shadow-lg">
+                <Sparkles size={8} className="text-white" />
+              </div>
+            )}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+};
+
 export default function App() {
-  const [mode, setMode] = useState<'restore' | 'merge' | 'enhance'>('restore');
+  const [mode, setMode] = useState<'restore' | 'merge' | 'enhance' | 'bg-swap'>('restore');
+  const [mergeStep, setMergeStep] = useState<1 | 2>(1);
   const [oldPhoto, setOldPhoto] = useState<string | null>(null);
   const [refPhotos, setRefPhotos] = useState<string[]>([]);
   const [mergePhoto1, setMergePhoto1] = useState<string | null>(null);
@@ -204,6 +252,7 @@ export default function App() {
     size: 'half',
     era: '70s',
     style: 'Classic Portrait',
+    background: 'Classic Studio',
   });
 
   const handleAction = async () => {
@@ -227,11 +276,32 @@ export default function App() {
       setMultiResults([]);
       setError(null);
       try {
-        const result = await mergeToCouple(mergePhoto1, mergePhoto2, options);
+        if (mergeStep === 1) {
+          const result = await mergeToCouple(mergePhoto1, mergePhoto2, options);
+          setRestoredPhoto(result);
+          setMergeStep(2);
+        } else {
+          if (!restoredPhoto) return;
+          const result = await swapBackground(restoredPhoto, options);
+          setRestoredPhoto(result);
+        }
+      } catch (err) {
+        console.error(err);
+        setError(mergeStep === 1 ? "Failed to merge photos. Please try again." : "Failed to swap background. Please try again.");
+      } finally {
+        setIsProcessing(false);
+      }
+    } else if (mode === 'bg-swap') {
+      if (!oldPhoto) return;
+      setIsProcessing(true);
+      setMultiResults([]);
+      setError(null);
+      try {
+        const result = await swapBackground(oldPhoto, options);
         setRestoredPhoto(result);
       } catch (err) {
         console.error(err);
-        setError("Failed to merge photos. Please try again.");
+        setError("Failed to swap background. Please try again.");
       } finally {
         setIsProcessing(false);
       }
@@ -268,17 +338,21 @@ export default function App() {
 
     try {
       const results: { style: string, image: string }[] = [];
-      for (const style of STYLES) {
-        setProcessingStyle(style.name);
+      const items = mode === 'bg-swap' ? BACKGROUNDS : STYLES;
+      
+      for (const item of items) {
+        setProcessingStyle(item.name);
         let result: string;
         if (mode === 'restore') {
-          result = await restorePhoto(oldPhoto!, refPhotos, { ...options, style: style.name });
+          result = await restorePhoto(oldPhoto!, refPhotos, { ...options, style: item.name });
         } else if (mode === 'merge') {
-          result = await mergeToCouple(mergePhoto1!, mergePhoto2!, { ...options, style: style.name });
+          result = await mergeToCouple(mergePhoto1!, mergePhoto2!, { ...options, style: item.name });
+        } else if (mode === 'bg-swap') {
+          result = await swapBackground(oldPhoto!, { ...options, background: item.name });
         } else {
-          result = await enhancePhotoHD(oldPhoto!, { ...options, style: style.name });
+          result = await enhancePhotoHD(oldPhoto!, { ...options, style: item.name });
         }
-        results.push({ style: style.name, image: result });
+        results.push({ style: item.name, image: result });
         setMultiResults([...results]); // Update incrementally
       }
     } catch (err) {
@@ -294,8 +368,33 @@ export default function App() {
     if (!restoredPhoto) return;
     const link = document.createElement('a');
     link.href = restoredPhoto;
-    link.download = mode === 'restore' ? 'restored-photo.png' : mode === 'merge' ? 'merged-couple.png' : 'enhanced-hd.png';
+    link.download = mode === 'restore' ? 'restored-photo.png' : mode === 'merge' ? 'merged-couple.png' : mode === 'bg-swap' ? 'bg-swapped.png' : 'enhanced-hd.png';
+    document.body.appendChild(link);
     link.click();
+    setTimeout(() => {
+      document.body.removeChild(link);
+    }, 100);
+  };
+
+  const handleShare = async () => {
+    if (!restoredPhoto) return;
+    try {
+      const response = await fetch(restoredPhoto);
+      const blob = await response.blob();
+      const file = new File([blob], 'photo.png', { type: 'image/png' });
+      
+      if (navigator.share && navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          files: [file],
+          title: 'My AI Photo',
+          text: 'Check out this photo I created with CoupleRestorer AI!',
+        });
+      } else {
+        handleDownload();
+      }
+    } catch (err) {
+      handleDownload();
+    }
   };
 
   const reset = () => {
@@ -306,6 +405,7 @@ export default function App() {
     setRestoredPhoto(null);
     setMultiResults([]);
     setError(null);
+    setMergeStep(1);
     setOptions({
       removeBeard: false,
       removeMustache: false,
@@ -317,6 +417,7 @@ export default function App() {
       size: 'half',
       era: '70s',
       style: 'Classic Portrait',
+      background: 'Classic Studio',
     });
   };
 
@@ -370,6 +471,15 @@ export default function App() {
             >
               HD Enhancer
             </button>
+            <button
+              onClick={() => { setMode('bg-swap'); reset(); }}
+              className={cn(
+                "px-4 sm:px-6 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all",
+                mode === 'bg-swap' ? "bg-white text-zinc-900 shadow-sm" : "text-zinc-500 hover:text-zinc-700"
+              )}
+            >
+              Classic BG Swap
+            </button>
           </div>
         </div>
 
@@ -378,14 +488,16 @@ export default function App() {
           <div className="lg:col-span-5 flex flex-col gap-8">
             <div className="space-y-2">
               <h2 className="text-2xl font-semibold tracking-tight">
-                {mode === 'restore' ? "Restore your couple photos" : mode === 'merge' ? "Create a 70s retro couple portrait" : "Old Photo Enhancer to HD"}
+                {mode === 'restore' ? "Restore your couple photos" : mode === 'merge' ? "Create a 70s retro couple portrait" : mode === 'bg-swap' ? "Classic Background Swap" : "Old Photo Enhancer to HD"}
               </h2>
               <p className="text-zinc-500 text-sm leading-relaxed">
                 {mode === 'restore' 
                   ? "Upload an old photo of a couple and clear reference photos of the same people. Our AI will map the clear faces onto the original pose in a 70s retro style."
                   : mode === 'merge'
                     ? "Upload two separate photos of individuals. Our AI will merge them into a single, unified 70s retro couple portrait."
-                    : "Upload an old, blurry, or low-quality photo. Our AI will enhance it to high definition while preserving all original facial details."
+                    : mode === 'bg-swap'
+                      ? "Upload a photo and swap its background with a classic retro studio or scenic backdrop while keeping the people identical."
+                      : "Upload an old, blurry, or low-quality photo. Our AI will enhance it to high definition while preserving all original facial details."
                 }
               </p>
             </div>
@@ -430,6 +542,15 @@ export default function App() {
                     icon={<User size={24} />}
                   />
                 </>
+              ) : mode === 'bg-swap' ? (
+                <PhotoUpload
+                  id="bg-swap-photo-upload"
+                  label="Target Photo"
+                  description="Upload photo to change background"
+                  image={oldPhoto}
+                  onUpload={setOldPhoto}
+                  icon={<ImageIcon size={24} />}
+                />
               ) : (
                 <PhotoUpload
                   id="enhance-photo-upload"
@@ -486,6 +607,30 @@ export default function App() {
                 selectedStyle={options.style || 'Classic Portrait'} 
                 onSelect={(style) => setOptions(prev => ({ ...prev, style }))} 
               />
+
+              {mode === 'bg-swap' && (
+                <BackgroundGallery
+                  selectedBg={options.background || 'Classic Studio'}
+                  onSelect={(background) => setOptions(prev => ({ ...prev, background }))}
+                />
+              )}
+
+              {mode === 'merge' && restoredPhoto && mergeStep === 2 && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  className="space-y-4"
+                >
+                  <div className="p-4 rounded-2xl bg-indigo-50 border border-indigo-100">
+                    <h4 className="text-xs font-bold uppercase text-indigo-600 mb-2">Step 2: Classic Background Swap</h4>
+                    <p className="text-[10px] text-indigo-500 mb-4">The couple is merged! Now choose a classic background to place them in.</p>
+                    <BackgroundGallery
+                      selectedBg={options.background || 'Classic Studio'}
+                      onSelect={(background) => setOptions(prev => ({ ...prev, background }))}
+                    />
+                  </div>
+                </motion.div>
+              )}
 
               <div className="p-4 rounded-2xl bg-white border border-zinc-200 shadow-sm space-y-4">
                 <h3 className="text-xs font-bold uppercase tracking-widest text-zinc-400">Enhancements</h3>
@@ -579,6 +724,7 @@ export default function App() {
                   (mode === 'restore' && (!oldPhoto || refPhotos.length === 0)) ||
                   (mode === 'merge' && (!mergePhoto1 || !mergePhoto2)) ||
                   (mode === 'enhance' && !oldPhoto) ||
+                  (mode === 'bg-swap' && !oldPhoto) ||
                   isProcessing
                 }
                 onClick={handleAction}
@@ -587,23 +733,35 @@ export default function App() {
                   ((mode === 'restore' && (!oldPhoto || refPhotos.length === 0)) ||
                   (mode === 'merge' && (!mergePhoto1 || !mergePhoto2)) ||
                   (mode === 'enhance' && !oldPhoto) ||
+                  (mode === 'bg-swap' && !oldPhoto) ||
                   isProcessing)
                     ? "bg-zinc-100 text-zinc-400 cursor-not-allowed"
-                    : "bg-zinc-900 text-white hover:bg-zinc-800 active:scale-[0.98]"
+                    : mode === 'merge' && mergeStep === 2 
+                      ? "bg-indigo-600 text-white hover:bg-indigo-700 active:scale-[0.98]"
+                      : "bg-zinc-900 text-white hover:bg-zinc-800 active:scale-[0.98]"
                 )}
               >
                 {isProcessing && !processingStyle ? (
                   <>
                     <RefreshCw size={18} className="animate-spin" />
-                    {mode === 'restore' ? "Restoring..." : mode === 'merge' ? "Merging..." : "Enhancing..."}
+                    {mode === 'restore' ? "Restoring..." : mode === 'merge' ? (mergeStep === 1 ? "Merging..." : "Swapping BG...") : mode === 'bg-swap' ? "Swapping BG..." : "Enhancing..."}
                   </>
                 ) : (
                   <>
                     <Sparkles size={18} />
-                    {mode === 'restore' ? "Restore Photo" : mode === 'merge' ? "Merge to Couple" : "Enhance to HD"}
+                    {mode === 'restore' ? "Restore Photo" : mode === 'merge' ? (mergeStep === 1 ? "Step 1: Merge to Couple" : "Step 2: Swap Background") : mode === 'bg-swap' ? "Swap Background" : "Enhance to HD"}
                   </>
                 )}
               </button>
+
+              {mode === 'merge' && mergeStep === 2 && !isProcessing && (
+                <button
+                  onClick={() => setMergeStep(1)}
+                  className="w-full py-2 text-[10px] font-bold uppercase tracking-widest text-zinc-400 hover:text-zinc-600 transition-colors"
+                >
+                  ← Back to Step 1 (Re-merge)
+                </button>
+              )}
 
               <button
                 id="generate-all-button"
@@ -611,6 +769,7 @@ export default function App() {
                   (mode === 'restore' && (!oldPhoto || refPhotos.length === 0)) ||
                   (mode === 'merge' && (!mergePhoto1 || !mergePhoto2)) ||
                   (mode === 'enhance' && !oldPhoto) ||
+                  (mode === 'bg-swap' && !oldPhoto) ||
                   isProcessing
                 }
                 onClick={handleGenerateAll}
@@ -652,17 +811,31 @@ export default function App() {
               <div className="flex items-center justify-between mb-4 px-2">
                 <span className="text-xs font-bold uppercase tracking-widest text-zinc-400">Result</span>
                 {restoredPhoto && (
-                  <button
-                    onClick={handleDownload}
-                    className="p-2 hover:bg-zinc-100 rounded-lg transition-colors text-zinc-600"
-                    title="Download Result"
-                  >
-                    <Download size={20} />
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={handleShare}
+                      className="p-2 hover:bg-zinc-100 rounded-lg transition-colors text-zinc-600"
+                      title="Share Photo"
+                    >
+                      <Upload size={18} className="rotate-0" />
+                    </button>
+                    <button
+                      onClick={handleDownload}
+                      className="p-2 hover:bg-zinc-100 rounded-lg transition-colors text-zinc-600"
+                      title="Download Result"
+                    >
+                      <Download size={20} />
+                    </button>
+                  </div>
                 )}
               </div>
 
               <div className="flex-1 relative rounded-2xl overflow-hidden bg-zinc-50 border border-zinc-100 flex items-center justify-center">
+                {restoredPhoto && (
+                  <div className="absolute top-2 left-1/2 -translate-x-1/2 z-10 px-3 py-1 bg-black/50 backdrop-blur-sm rounded-full pointer-events-none sm:hidden">
+                    <p className="text-[10px] text-white font-medium">Long press image to save</p>
+                  </div>
+                )}
                 <AnimatePresence mode="wait">
                   {multiResults.length > 0 ? (
                     <motion.div
@@ -681,7 +854,9 @@ export default function App() {
                                   const link = document.createElement('a');
                                   link.href = res.image;
                                   link.download = `${res.style.toLowerCase().replace(/\s+/g, '-')}.png`;
+                                  document.body.appendChild(link);
                                   link.click();
+                                  document.body.removeChild(link);
                                 }}
                                 className="absolute top-2 right-2 p-1.5 bg-black/50 hover:bg-black/70 text-white rounded-lg opacity-0 group-hover:opacity-100 transition-opacity"
                               >
@@ -723,7 +898,7 @@ export default function App() {
                       </div>
                       <div className="text-center">
                         <p className="text-sm font-medium text-zinc-900">
-                          {mode === 'restore' ? "Enhancing details..." : mode === 'merge' ? "Merging portraits..." : "Upscaling to HD..."}
+                          {mode === 'restore' ? "Enhancing details..." : mode === 'merge' ? "Merging portraits..." : mode === 'bg-swap' ? "Swapping background..." : "Upscaling to HD..."}
                         </p>
                         <p className="text-xs text-zinc-400 mt-1">This may take a few seconds</p>
                       </div>
@@ -737,7 +912,7 @@ export default function App() {
                     >
                       <ImageIcon size={64} strokeWidth={1} />
                       <p className="text-sm font-medium">
-                        {mode === 'restore' ? "Restored photo will appear here" : mode === 'merge' ? "Merged couple will appear here" : "Enhanced HD photo will appear here"}
+                        {mode === 'restore' ? "Restored photo will appear here" : mode === 'merge' ? "Merged couple will appear here" : mode === 'bg-swap' ? "New background photo will appear here" : "Enhanced HD photo will appear here"}
                       </p>
                     </motion.div>
                   )}
@@ -751,11 +926,11 @@ export default function App() {
                   className="mt-4"
                 >
                   <button
-                    onClick={handleDownload}
+                    onClick={handleShare}
                     className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold text-sm flex items-center justify-center gap-2 shadow-sm transition-all active:scale-[0.98]"
                   >
-                    <Download size={18} />
-                    {mode === 'restore' ? "Download Restored Photo" : mode === 'merge' ? "Download Merged Couple" : "Download HD Enhanced Photo"}
+                    <Upload size={18} />
+                    Share or Save Photo
                   </button>
                 </motion.div>
               )}
@@ -767,7 +942,9 @@ export default function App() {
                 <p className="text-xs text-zinc-600 leading-relaxed">
                   {mode === 'enhance' 
                     ? "Our AI analyzes your low-quality photo and intelligently reconstructs missing pixels to create a high-definition version while strictly preserving original facial features."
-                    : "Our AI maps high-resolution facial features from your reference photo onto the target pose with 0% modification to unique details like jewelry, moles, or facial structure."
+                    : mode === 'bg-swap'
+                      ? "Our AI segments the subjects from the original photo and places them into a new classic retro environment with matching lighting and shadows."
+                      : "Our AI maps high-resolution facial features from your reference photo onto the target pose with 0% modification to unique details like jewelry, moles, or facial structure."
                   }
                 </p>
               </div>
