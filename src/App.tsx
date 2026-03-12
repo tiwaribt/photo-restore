@@ -183,54 +183,123 @@ const StyleGallery = ({ selectedStyle, onSelect }: StyleGalleryProps) => {
 };
 
 const BACKGROUNDS = [
-  { id: 'studio', name: 'Classic Studio', description: 'Plain professional backdrop', image: 'https://picsum.photos/seed/studio-bg/400/400' },
-  { id: 'canvas', name: 'Textured Canvas', description: 'Vintage painted texture', image: 'https://picsum.photos/seed/canvas-bg/400/400' },
-  { id: 'interior', name: 'Retro Interior', description: '70s style living room', image: 'https://picsum.photos/seed/interior-bg/400/400' },
-  { id: 'garden', name: 'Scenic Garden', description: 'Classic outdoor setting', image: 'https://picsum.photos/seed/garden-bg/400/400' },
-  { id: 'palace', name: 'Royal Palace', description: 'Elegant luxury hall', image: 'https://picsum.photos/seed/palace-bg/400/400' },
+  { id: 'studio', name: 'Classic Studio', description: 'Plain professional backdrop', image: 'https://picsum.photos/seed/studio-bg/400/400', type: 'classic' },
+  { id: 'canvas', name: 'Textured Canvas', description: 'Vintage painted texture', image: 'https://picsum.photos/seed/canvas-bg/400/400', type: 'classic' },
+  { id: 'interior', name: 'Retro Interior', description: '70s style living room', image: 'https://picsum.photos/seed/interior-bg/400/400', type: 'classic' },
+  { id: 'garden', name: 'Scenic Garden', description: 'Classic outdoor setting', image: 'https://picsum.photos/seed/garden-bg/400/400', type: 'classic' },
+  { id: 'palace', name: 'Royal Palace', description: 'Elegant luxury hall', image: 'https://picsum.photos/seed/palace-bg/400/400', type: 'classic' },
+  { id: 'city', name: 'Modern City', description: 'Urban skyline view', image: 'https://picsum.photos/seed/city-bg/400/400', type: 'modern' },
+  { id: 'beach', name: 'Tropical Beach', description: 'Sunny ocean shore', image: 'https://picsum.photos/seed/beach-bg/400/400', type: 'modern' },
+  { id: 'office', name: 'Modern Office', description: 'Clean workspace', image: 'https://picsum.photos/seed/office-bg/400/400', type: 'modern' },
+  { id: 'mountain', name: 'Mountain Peak', description: 'Snowy landscape', image: 'https://picsum.photos/seed/mountain-bg/400/400', type: 'modern' },
+  { id: 'cafe', name: 'Cozy Cafe', description: 'Warm coffee shop', image: 'https://picsum.photos/seed/cafe-bg/400/400', type: 'modern' },
+];
+
+const PRESET_COLORS = [
+  '#FFFFFF', '#F3F4F6', '#E5E7EB', '#D1D5DB', '#9CA3AF', '#4B5563', '#1F2937', '#111827',
+  '#FEE2E2', '#FECACA', '#FCA5A5', '#F87171', '#EF4444', '#DC2626', '#B91C1C', '#991B1B',
+  '#FEF3C7', '#FDE68A', '#FCD34D', '#FBBF24', '#F59E0B', '#D97706', '#B45309', '#92400E',
+  '#ECFDF5', '#D1FAE5', '#A7F3D0', '#6EE7B7', '#34D399', '#10B981', '#059669', '#047857',
+  '#EFF6FF', '#DBEAFE', '#BFDBFE', '#93C5FD', '#60A5FA', '#3B82F6', '#2563EB', '#1D4ED8',
+  '#F5F3FF', '#EDE9FE', '#DDD6FE', '#C4B5FD', '#A78BFA', '#8B5CF6', '#7C3AED', '#6D28D9',
 ];
 
 interface BackgroundGalleryProps {
   selectedBg: string;
-  onSelect: (bg: string) => void;
+  selectedType: 'classic' | 'modern' | 'color';
+  onSelect: (bg: string, type: 'classic' | 'modern' | 'color') => void;
+  onColorSelect: (color: string) => void;
+  selectedColor: string;
 }
 
-const BackgroundGallery = ({ selectedBg, onSelect }: BackgroundGalleryProps) => {
+const BackgroundGallery = ({ selectedBg, selectedType, onSelect, onColorSelect, selectedColor }: BackgroundGalleryProps) => {
+  const [category, setCategory] = useState<'classic' | 'modern' | 'color'>(selectedType);
+
   return (
     <div className="space-y-4">
-      <h3 className="text-xs font-bold uppercase tracking-widest text-zinc-400 ml-1">Classic Background</h3>
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
-        {BACKGROUNDS.map((bg) => (
-          <button
-            key={bg.id}
-            onClick={() => onSelect(bg.name)}
-            className={cn(
-              "relative aspect-square rounded-xl overflow-hidden border-2 transition-all duration-300 group text-left",
-              selectedBg === bg.name ? "border-indigo-500 ring-2 ring-indigo-500/20" : "border-transparent hover:border-zinc-300"
-            )}
-          >
-            <img src={bg.image} alt={bg.name} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" referrerPolicy="no-referrer" />
-            <div className={cn(
-              "absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent transition-opacity",
-              selectedBg === bg.name ? "opacity-100" : "opacity-60 group-hover:opacity-80"
-            )} />
-            <div className="absolute bottom-0 left-0 right-0 p-2">
-              <p className="text-[9px] font-bold text-white uppercase tracking-wider">{bg.name}</p>
-            </div>
-            {selectedBg === bg.name && (
-              <div className="absolute top-1.5 right-1.5 w-4 h-4 bg-indigo-500 rounded-full flex items-center justify-center shadow-lg">
-                <Sparkles size={8} className="text-white" />
-              </div>
-            )}
-          </button>
-        ))}
+      <div className="flex items-center justify-between ml-1">
+        <h3 className="text-xs font-bold uppercase tracking-widest text-zinc-400">Background Selection</h3>
+        <div className="flex gap-1 bg-zinc-100 p-0.5 rounded-lg">
+          {(['classic', 'modern', 'color'] as const).map((cat) => (
+            <button
+              key={cat}
+              onClick={() => setCategory(cat)}
+              className={cn(
+                "px-2 py-1 rounded-md text-[10px] font-bold uppercase transition-all",
+                category === cat ? "bg-white text-zinc-900 shadow-sm" : "text-zinc-500 hover:text-zinc-700"
+              )}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
       </div>
+
+      {category === 'color' ? (
+        <div className="space-y-4 p-4 bg-white border border-zinc-200 rounded-xl">
+          <div className="flex items-center gap-4">
+            <div 
+              className="w-12 h-12 rounded-lg border border-zinc-200 shadow-inner"
+              style={{ backgroundColor: selectedColor }}
+            />
+            <div className="flex-1">
+              <input 
+                type="color" 
+                value={selectedColor}
+                onChange={(e) => onColorSelect(e.target.value)}
+                className="w-full h-8 cursor-pointer rounded-md border-none bg-transparent"
+              />
+              <p className="text-[10px] text-zinc-400 mt-1 font-mono uppercase">{selectedColor}</p>
+            </div>
+          </div>
+          <div className="grid grid-cols-8 gap-1.5">
+            {PRESET_COLORS.map((color) => (
+              <button
+                key={color}
+                onClick={() => onColorSelect(color)}
+                className={cn(
+                  "aspect-square rounded-md border border-zinc-200 transition-transform active:scale-90",
+                  selectedColor === color && "ring-2 ring-indigo-500 ring-offset-1"
+                )}
+                style={{ backgroundColor: color }}
+              />
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+          {BACKGROUNDS.filter(bg => bg.type === category).map((bg) => (
+            <button
+              key={bg.id}
+              onClick={() => onSelect(bg.name, category)}
+              className={cn(
+                "relative aspect-square rounded-xl overflow-hidden border-2 transition-all duration-300 group text-left",
+                selectedBg === bg.name && selectedType === category ? "border-indigo-500 ring-2 ring-indigo-500/20" : "border-transparent hover:border-zinc-300"
+              )}
+            >
+              <img src={bg.image} alt={bg.name} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" referrerPolicy="no-referrer" />
+              <div className={cn(
+                "absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent transition-opacity",
+                selectedBg === bg.name && selectedType === category ? "opacity-100" : "opacity-60 group-hover:opacity-80"
+              )} />
+              <div className="absolute bottom-0 left-0 right-0 p-2">
+                <p className="text-[9px] font-bold text-white uppercase tracking-wider">{bg.name}</p>
+              </div>
+              {selectedBg === bg.name && selectedType === category && (
+                <div className="absolute top-1.5 right-1.5 w-4 h-4 bg-indigo-500 rounded-full flex items-center justify-center shadow-lg">
+                  <Sparkles size={8} className="text-white" />
+                </div>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 };
 
 export default function App() {
-  const [mode, setMode] = useState<'restore' | 'merge' | 'enhance' | 'bg-swap'>('restore');
+  const [mode, setMode] = useState<'restore' | 'merge' | 'enhance' | 'bg-change'>('restore');
   const [mergeStep, setMergeStep] = useState<1 | 2>(1);
   const [oldPhoto, setOldPhoto] = useState<string | null>(null);
   const [refPhotos, setRefPhotos] = useState<string[]>([]);
@@ -253,6 +322,8 @@ export default function App() {
     era: '70s',
     style: 'Classic Portrait',
     background: 'Classic Studio',
+    backgroundType: 'classic',
+    backgroundColor: '#FFFFFF',
   });
 
   const handleAction = async () => {
@@ -291,7 +362,7 @@ export default function App() {
       } finally {
         setIsProcessing(false);
       }
-    } else if (mode === 'bg-swap') {
+    } else if (mode === 'bg-change') {
       if (!oldPhoto) return;
       setIsProcessing(true);
       setMultiResults([]);
@@ -301,7 +372,7 @@ export default function App() {
         setRestoredPhoto(result);
       } catch (err) {
         console.error(err);
-        setError("Failed to swap background. Please try again.");
+        setError("Failed to change background. Please try again.");
       } finally {
         setIsProcessing(false);
       }
@@ -338,7 +409,7 @@ export default function App() {
 
     try {
       const results: { style: string, image: string }[] = [];
-      const items = mode === 'bg-swap' ? BACKGROUNDS : STYLES;
+      const items = mode === 'bg-change' ? BACKGROUNDS.filter(b => b.type === options.backgroundType) : STYLES;
       
       for (const item of items) {
         setProcessingStyle(item.name);
@@ -347,7 +418,7 @@ export default function App() {
           result = await restorePhoto(oldPhoto!, refPhotos, { ...options, style: item.name });
         } else if (mode === 'merge') {
           result = await mergeToCouple(mergePhoto1!, mergePhoto2!, { ...options, style: item.name });
-        } else if (mode === 'bg-swap') {
+        } else if (mode === 'bg-change') {
           result = await swapBackground(oldPhoto!, { ...options, background: item.name });
         } else {
           result = await enhancePhotoHD(oldPhoto!, { ...options, style: item.name });
@@ -368,7 +439,7 @@ export default function App() {
     if (!restoredPhoto) return;
     const link = document.createElement('a');
     link.href = restoredPhoto;
-    link.download = mode === 'restore' ? 'restored-photo.png' : mode === 'merge' ? 'merged-couple.png' : mode === 'bg-swap' ? 'bg-swapped.png' : 'enhanced-hd.png';
+    link.download = mode === 'restore' ? 'restored-photo.png' : mode === 'merge' ? 'merged-couple.png' : mode === 'bg-change' ? 'bg-changed.png' : 'enhanced-hd.png';
     document.body.appendChild(link);
     link.click();
     setTimeout(() => {
@@ -418,6 +489,8 @@ export default function App() {
       era: '70s',
       style: 'Classic Portrait',
       background: 'Classic Studio',
+      backgroundType: 'classic',
+      backgroundColor: '#FFFFFF',
     });
   };
 
@@ -472,13 +545,13 @@ export default function App() {
               HD Enhancer
             </button>
             <button
-              onClick={() => { setMode('bg-swap'); reset(); }}
+              onClick={() => { setMode('bg-change'); reset(); }}
               className={cn(
                 "px-4 sm:px-6 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all",
-                mode === 'bg-swap' ? "bg-white text-zinc-900 shadow-sm" : "text-zinc-500 hover:text-zinc-700"
+                mode === 'bg-change' ? "bg-white text-zinc-900 shadow-sm" : "text-zinc-500 hover:text-zinc-700"
               )}
             >
-              Classic BG Swap
+              Change Background
             </button>
           </div>
         </div>
@@ -488,15 +561,15 @@ export default function App() {
           <div className="lg:col-span-5 flex flex-col gap-8">
             <div className="space-y-2">
               <h2 className="text-2xl font-semibold tracking-tight">
-                {mode === 'restore' ? "Restore your couple photos" : mode === 'merge' ? "Create a 70s retro couple portrait" : mode === 'bg-swap' ? "Classic Background Swap" : "Old Photo Enhancer to HD"}
+                {mode === 'restore' ? "Restore your couple photos" : mode === 'merge' ? "Create a 70s retro couple portrait" : mode === 'bg-change' ? "Change Photo Background" : "Old Photo Enhancer to HD"}
               </h2>
               <p className="text-zinc-500 text-sm leading-relaxed">
                 {mode === 'restore' 
                   ? "Upload an old photo of a couple and clear reference photos of the same people. Our AI will map the clear faces onto the original pose in a 70s retro style."
                   : mode === 'merge'
                     ? "Upload two separate photos of individuals. Our AI will merge them into a single, unified 70s retro couple portrait."
-                    : mode === 'bg-swap'
-                      ? "Upload a photo and swap its background with a classic retro studio or scenic backdrop while keeping the people identical."
+                    : mode === 'bg-change'
+                      ? "Upload a photo and swap its background with a classic, modern, or solid color backdrop while keeping the people identical."
                       : "Upload an old, blurry, or low-quality photo. Our AI will enhance it to high definition while preserving all original facial details."
                 }
               </p>
@@ -542,9 +615,9 @@ export default function App() {
                     icon={<User size={24} />}
                   />
                 </>
-              ) : mode === 'bg-swap' ? (
+              ) : mode === 'bg-change' ? (
                 <PhotoUpload
-                  id="bg-swap-photo-upload"
+                  id="bg-change-photo-upload"
                   label="Target Photo"
                   description="Upload photo to change background"
                   image={oldPhoto}
@@ -608,10 +681,13 @@ export default function App() {
                 onSelect={(style) => setOptions(prev => ({ ...prev, style }))} 
               />
 
-              {mode === 'bg-swap' && (
+              {mode === 'bg-change' && (
                 <BackgroundGallery
                   selectedBg={options.background || 'Classic Studio'}
-                  onSelect={(background) => setOptions(prev => ({ ...prev, background }))}
+                  selectedType={options.backgroundType || 'classic'}
+                  selectedColor={options.backgroundColor || '#FFFFFF'}
+                  onSelect={(background, backgroundType) => setOptions(prev => ({ ...prev, background, backgroundType }))}
+                  onColorSelect={(backgroundColor) => setOptions(prev => ({ ...prev, backgroundColor, backgroundType: 'color' }))}
                 />
               )}
 
@@ -622,11 +698,14 @@ export default function App() {
                   className="space-y-4"
                 >
                   <div className="p-4 rounded-2xl bg-indigo-50 border border-indigo-100">
-                    <h4 className="text-xs font-bold uppercase text-indigo-600 mb-2">Step 2: Classic Background Swap</h4>
-                    <p className="text-[10px] text-indigo-500 mb-4">The couple is merged! Now choose a classic background to place them in.</p>
+                    <h4 className="text-xs font-bold uppercase text-indigo-600 mb-2">Step 2: Background Selection</h4>
+                    <p className="text-[10px] text-indigo-500 mb-4">The couple is merged! Now choose a background to place them in.</p>
                     <BackgroundGallery
                       selectedBg={options.background || 'Classic Studio'}
-                      onSelect={(background) => setOptions(prev => ({ ...prev, background }))}
+                      selectedType={options.backgroundType || 'classic'}
+                      selectedColor={options.backgroundColor || '#FFFFFF'}
+                      onSelect={(background, backgroundType) => setOptions(prev => ({ ...prev, background, backgroundType }))}
+                      onColorSelect={(backgroundColor) => setOptions(prev => ({ ...prev, backgroundColor, backgroundType: 'color' }))}
                     />
                   </div>
                 </motion.div>
@@ -724,7 +803,7 @@ export default function App() {
                   (mode === 'restore' && (!oldPhoto || refPhotos.length === 0)) ||
                   (mode === 'merge' && (!mergePhoto1 || !mergePhoto2)) ||
                   (mode === 'enhance' && !oldPhoto) ||
-                  (mode === 'bg-swap' && !oldPhoto) ||
+                  (mode === 'bg-change' && !oldPhoto) ||
                   isProcessing
                 }
                 onClick={handleAction}
@@ -733,7 +812,7 @@ export default function App() {
                   ((mode === 'restore' && (!oldPhoto || refPhotos.length === 0)) ||
                   (mode === 'merge' && (!mergePhoto1 || !mergePhoto2)) ||
                   (mode === 'enhance' && !oldPhoto) ||
-                  (mode === 'bg-swap' && !oldPhoto) ||
+                  (mode === 'bg-change' && !oldPhoto) ||
                   isProcessing)
                     ? "bg-zinc-100 text-zinc-400 cursor-not-allowed"
                     : mode === 'merge' && mergeStep === 2 
@@ -744,12 +823,12 @@ export default function App() {
                 {isProcessing && !processingStyle ? (
                   <>
                     <RefreshCw size={18} className="animate-spin" />
-                    {mode === 'restore' ? "Restoring..." : mode === 'merge' ? (mergeStep === 1 ? "Merging..." : "Swapping BG...") : mode === 'bg-swap' ? "Swapping BG..." : "Enhancing..."}
+                    {mode === 'restore' ? "Restoring..." : mode === 'merge' ? (mergeStep === 1 ? "Merging..." : "Swapping BG...") : mode === 'bg-change' ? "Changing BG..." : "Enhancing..."}
                   </>
                 ) : (
                   <>
                     <Sparkles size={18} />
-                    {mode === 'restore' ? "Restore Photo" : mode === 'merge' ? (mergeStep === 1 ? "Step 1: Merge to Couple" : "Step 2: Swap Background") : mode === 'bg-swap' ? "Swap Background" : "Enhance to HD"}
+                    {mode === 'restore' ? "Restore Photo" : mode === 'merge' ? (mergeStep === 1 ? "Step 1: Merge to Couple" : "Step 2: Swap Background") : mode === 'bg-change' ? "Change Background" : "Enhance to HD"}
                   </>
                 )}
               </button>
@@ -769,7 +848,7 @@ export default function App() {
                   (mode === 'restore' && (!oldPhoto || refPhotos.length === 0)) ||
                   (mode === 'merge' && (!mergePhoto1 || !mergePhoto2)) ||
                   (mode === 'enhance' && !oldPhoto) ||
-                  (mode === 'bg-swap' && !oldPhoto) ||
+                  (mode === 'bg-change' && !oldPhoto) ||
                   isProcessing
                 }
                 onClick={handleGenerateAll}
@@ -778,6 +857,7 @@ export default function App() {
                   ((mode === 'restore' && (!oldPhoto || refPhotos.length === 0)) ||
                   (mode === 'merge' && (!mergePhoto1 || !mergePhoto2)) ||
                   (mode === 'enhance' && !oldPhoto) ||
+                  (mode === 'bg-change' && !oldPhoto) ||
                   isProcessing)
                     ? "bg-white text-zinc-300 border-zinc-100 cursor-not-allowed"
                     : "bg-white text-zinc-700 border-zinc-200 hover:border-zinc-900 hover:text-zinc-900 active:scale-[0.98]"

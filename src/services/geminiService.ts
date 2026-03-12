@@ -12,6 +12,28 @@ export interface PhotoOptions {
   era?: '70s' | '80s' | 'grayscale';
   style?: string;
   background?: string;
+  backgroundType?: 'classic' | 'modern' | 'color';
+  backgroundColor?: string;
+}
+
+async function callGeminiWithRetry(fn: () => Promise<any>, maxRetries = 3) {
+  let lastError: any;
+  for (let i = 0; i < maxRetries; i++) {
+    try {
+      return await fn();
+    } catch (error: any) {
+      lastError = error;
+      const isRateLimit = error?.message?.includes('429') || error?.status === 'RESOURCE_EXHAUSTED' || error?.code === 429;
+      if (isRateLimit && i < maxRetries - 1) {
+        const delay = Math.pow(2, i) * 2000 + Math.random() * 1000;
+        console.warn(`Rate limit hit (429). Retrying in ${Math.round(delay)}ms... (Attempt ${i + 1}/${maxRetries})`);
+        await new Promise(resolve => setTimeout(resolve, delay));
+        continue;
+      }
+      throw error;
+    }
+  }
+  throw lastError;
 }
 
 export async function swapBackground(photoBase64: string, options: PhotoOptions = {}) {
@@ -30,13 +52,20 @@ export async function swapBackground(photoBase64: string, options: PhotoOptions 
     'grayscale': "classic black and white grayscale photo with rich contrast and silver-halide film texture",
   }[options.era || '70s'];
 
+  let backgroundDesc = options.background || 'Classic Studio';
+  if (options.backgroundType === 'color' && options.backgroundColor) {
+    backgroundDesc = `a solid ${options.backgroundColor} color background`;
+  } else if (options.backgroundType === 'modern') {
+    backgroundDesc = `a modern, high-definition ${options.background} background`;
+  }
+
   const prompt = `
-    You are an expert digital artist specializing in background replacement for vintage photos.
+    You are an expert digital artist specializing in background replacement.
     I have provided an image of one or more people.
     
     Your task:
     - KEEP the people in the photo EXACTLY as they are.
-    - REPLACE the entire background with a new, high-quality ${options.background || 'Classic Studio'} background.
+    - REPLACE the entire background with ${backgroundDesc}.
     - STYLE: The final photo MUST look like a classic ${eraStyle}.
     - MOOD/SETTING: ${options.style || 'Classic Portrait'}.
     - COMPOSITION: Generate the output in ${options.aspectRatio || 'square'} aspect ratio.
@@ -44,12 +73,12 @@ export async function swapBackground(photoBase64: string, options: PhotoOptions 
       * CRITICAL: 0% changes in facial details. The faces must be 100% IDENTICAL to the source photo.
       * 0% enhancements or "beautification" of the faces.
       * PRESERVE all original details exactly: clothing, hair, jewelry, and unique facial features must remain unchanged.
-    - BLENDING: Ensure the people are perfectly blended into the new background with realistic lighting and shadows that match the ${options.background} theme.
+    - BLENDING: Ensure the people are perfectly blended into the new background with realistic lighting and shadows that match the background theme.
     - The result must be a FULL HD, highest resolution, professionally edited version.
     - Return only the image with the new background.
   `;
 
-  const response = await ai.models.generateContent({
+  const response = await callGeminiWithRetry(() => ai.models.generateContent({
     model: "gemini-2.5-flash-image",
     contents: {
       parts: [
@@ -62,7 +91,7 @@ export async function swapBackground(photoBase64: string, options: PhotoOptions 
         aspectRatio: options.aspectRatio === 'portrait' ? '3:4' : options.aspectRatio === 'landscape' ? '4:3' : '1:1',
       }
     }
-  });
+  }));
 
   for (const part of response.candidates[0].content.parts) {
     if (part.inlineData) {
@@ -130,7 +159,7 @@ export async function restorePhoto(oldPhotoBase64: string, referencePhotosBase64
     - Return only the restored image.
   `;
 
-  const response = await ai.models.generateContent({
+  const response = await callGeminiWithRetry(() => ai.models.generateContent({
     model: "gemini-2.5-flash-image",
     contents: {
       parts: [
@@ -144,7 +173,7 @@ export async function restorePhoto(oldPhotoBase64: string, referencePhotosBase64
         aspectRatio: options.aspectRatio === 'portrait' ? '3:4' : options.aspectRatio === 'landscape' ? '4:3' : '1:1',
       }
     }
-  });
+  }));
 
   for (const part of response.candidates[0].content.parts) {
     if (part.inlineData) {
@@ -210,7 +239,7 @@ export async function mergeToCouple(photo1Base64: string, photo2Base64: string, 
     - Return only the merged image.
   `;
 
-  const response = await ai.models.generateContent({
+  const response = await callGeminiWithRetry(() => ai.models.generateContent({
     model: "gemini-2.5-flash-image",
     contents: {
       parts: [
@@ -224,7 +253,7 @@ export async function mergeToCouple(photo1Base64: string, photo2Base64: string, 
         aspectRatio: options.aspectRatio === 'portrait' ? '3:4' : options.aspectRatio === 'landscape' ? '4:3' : '1:1',
       }
     }
-  });
+  }));
 
   for (const part of response.candidates[0].content.parts) {
     if (part.inlineData) {
@@ -279,7 +308,7 @@ export async function enhancePhotoHD(photoBase64: string, options: PhotoOptions 
     - Return only the enhanced image.
   `;
 
-  const response = await ai.models.generateContent({
+  const response = await callGeminiWithRetry(() => ai.models.generateContent({
     model: "gemini-2.5-flash-image",
     contents: {
       parts: [
@@ -292,7 +321,7 @@ export async function enhancePhotoHD(photoBase64: string, options: PhotoOptions 
         aspectRatio: options.aspectRatio === 'portrait' ? '3:4' : options.aspectRatio === 'landscape' ? '4:3' : '1:1',
       }
     }
-  });
+  }));
 
   for (const part of response.candidates[0].content.parts) {
     if (part.inlineData) {
